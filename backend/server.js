@@ -32,7 +32,7 @@ app.use(requestLogger);
 
 // Health check routes
 app.get('/', (_req, res) => {
-  res.status(databaseConnected ? 200 : 503).json({
+  res.status(200).json({
     success: true,
     message: 'Blood Bank Management System API is running'
   });
@@ -41,7 +41,7 @@ app.get('/', (_req, res) => {
 app.get('/api/health', (_req, res) => {
   const mongoose = require('mongoose');
   const databaseConnected = mongoose.connection.readyState === 1;
-  res.status(200).json({
+  res.status(databaseConnected ? 200 : 503).json({
     success: databaseConnected,
     status: databaseConnected ? 'ok' : 'degraded',
     database: databaseConnected ? 'connected' : 'disconnected',
