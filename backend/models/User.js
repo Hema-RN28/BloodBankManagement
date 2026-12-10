@@ -25,6 +25,14 @@ module.exports = {
     );
     return this.findById(result.lastID);
   },
+  async promoteToAdmin(id, { password, name }) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await getDB().run(
+      "UPDATE users SET name = ?, password = ?, role = 'admin', updatedAt = ? WHERE id = ?",
+      [name.trim(), hashedPassword, new Date().toISOString(), Number(id)]
+    );
+    return this.findById(id);
+  },
   async deleteById(id) {
     const result = await getDB().run('DELETE FROM users WHERE id = ?', [Number(id)]);
     return result.changes > 0;

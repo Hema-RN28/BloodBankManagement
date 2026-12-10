@@ -31,6 +31,7 @@ Set the Vercel project framework to **Services** and use the repository root, wh
 Configure these environment variables in Vercel for Production (and Preview if needed):
 
 - Backend: `JWT_SECRET` (private random value), `NODE_ENV=production`, `DB_PATH=/tmp/bloodbank.sqlite`.
+- Backend admin bootstrap: `ADMIN_EMAIL` and `ADMIN_PASSWORD` (the backend creates or promotes this account on startup when both are set).
 - Frontend: `VITE_API_URL=/api`.
 - Optional backend: `CLIENT_URL` if allowing a separate frontend origin; omit it for same-origin service routing.
 
