@@ -2,7 +2,7 @@ const { VALID_BLOOD_GROUPS } = require('../models/BloodInventory');
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const PHONE_REGEX = /^[0-9+\-\s()]{7,15}$/;
-const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
+const POSITIVE_INT_REGEX = /^[1-9]\d*$/;
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
@@ -126,7 +126,7 @@ const validateLogin = (req, res, next) => {
 const validateDonorCreate = (req, res, next) => {
   const errors = validateDonorFields(req.body, { partial: false });
 
-  if (req.body.user !== undefined && !OBJECT_ID_REGEX.test(String(req.body.user))) {
+  if (req.body.user !== undefined && !POSITIVE_INT_REGEX.test(String(req.body.user))) {
     errors.push('Invalid user ID format');
   }
 
@@ -210,7 +210,7 @@ const validateInventoryUpdate = (req, res, next) => {
 };
 
 const validateObjectId = (req, res, next) => {
-  if (!OBJECT_ID_REGEX.test(String(req.params.id))) {
+  if (!POSITIVE_INT_REGEX.test(String(req.params.id))) {
     return res.status(400).json({
       success: false,
       message: `Invalid ID format: ${req.params.id}`

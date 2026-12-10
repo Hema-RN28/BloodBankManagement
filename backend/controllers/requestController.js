@@ -75,7 +75,7 @@ const getRequestById = async (req, res, next) => {
       });
     }
 
-    const isOwner = bloodRequest.user === req.user.id;
+    const isOwner = Number(bloodRequest.user) === Number(req.user.id);
     if (req.user.role !== 'admin' && !isOwner) {
       return res.status(403).json({
         success: false,
@@ -108,7 +108,7 @@ const updateRequest = async (req, res, next) => {
       });
     }
 
-    const isOwner = bloodRequest.user === req.user.id;
+    const isOwner = Number(bloodRequest.user) === Number(req.user.id);
     if (req.user.role !== 'admin' && !isOwner) {
       return res.status(403).json({
         success: false,
@@ -151,7 +151,7 @@ const deleteRequest = async (req, res, next) => {
       });
     }
 
-    const isOwner = bloodRequest.user === req.user.id;
+    const isOwner = Number(bloodRequest.user) === Number(req.user.id);
     if (req.user.role !== 'admin' && !isOwner) {
       return res.status(403).json({
         success: false,

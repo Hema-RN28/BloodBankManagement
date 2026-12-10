@@ -1,41 +1,35 @@
-const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { getDB } = require('../config/db');
 
-const userSchema = new mongoose.Schema({
-  name: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, select: false },
-  role: { type: String, enum: ['donor', 'needed', 'admin'], default: 'donor', required: true }
-}, { timestamps: true, versionKey: false });
-
-function formatUser(user, includePassword = false) {
-  if (!user) return null;
-  const value = typeof user.toObject === 'function' ? user.toObject() : user;
-  return { id: String(value._id), name: value.name, email: value.email, role: value.role,
-    createdAt: value.createdAt, updatedAt: value.updatedAt,
-    ...(includePassword ? { password: value.password } : {}) };
+function sanitizeUser(row) {
+  if (!row) return null;
+  const { password, ...safeUser } = row;
+  return safeUser;
 }
 
-const UserModel = mongoose.models.User || mongoose.model('User', userSchema);
 module.exports = {
   async findById(id, { includePassword = false } = {}) {
-    const query = UserModel.findById(id);
-    if (includePassword) query.select('+password');
-    return formatUser(await query, includePassword);
+    const row = await getDB().get('SELECT * FROM users WHERE id = ?', [Number(id)]);
+    return includePassword ? row || null : sanitizeUser(row);
   },
   async findByEmail(email, { includePassword = false } = {}) {
-    const query = UserModel.findOne({ email: email.trim().toLowerCase() });
-    if (includePassword) query.select('+password');
-    return formatUser(await query, includePassword);
+    const row = await getDB().get('SELECT * FROM users WHERE email = ?', [email.trim().toLowerCase()]);
+    return includePassword ? row || null : sanitizeUser(row);
   },
   async create({ name, email, password, role = 'donor' }) {
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await UserModel.create({ name: name.trim(), email: email.trim().toLowerCase(), password: hashedPassword, role });
-    return formatUser(user);
+    const now = new Date().toISOString();
+    const result = await getDB().run(
+      'INSERT INTO users (name, email, password, role, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)',
+      [name.trim(), email.trim().toLowerCase(), hashedPassword, role, now, now]
+    );
+    return this.findById(result.lastID);
   },
   async deleteById(id) {
-    const result = await UserModel.deleteOne({ _id: id });
-    return result.deletedCount > 0;
+    const result = await getDB().run('DELETE FROM users WHERE id = ?', [Number(id)]);
+    return result.changes > 0;
   },
-  async matchPassword(enteredPassword, hashedPassword) { return bcrypt.compare(enteredPassword, hashedPassword); }
+  async matchPassword(enteredPassword, hashedPassword) {
+    return bcrypt.compare(enteredPassword, hashedPassword);
+  }
 };

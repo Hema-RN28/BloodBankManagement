@@ -17,16 +17,25 @@ const app = express();
 
 const configuredOrigins = (process.env.CLIENT_URL || process.env.CORS_ORIGIN || '')
   .split(',').map((origin) => origin.trim()).filter(Boolean);
-const allowedOrigins = process.env.NODE_ENV === 'production'
-  ? configuredOrigins
-  : [...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'];
+const allowedOrigins = [...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'];
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('Origin is not allowed by CORS'));
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  const forwardedHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const forwardedProto = (req.get('x-forwarded-proto') || 'https').split(',')[0].trim();
+  let sameOrigin = false;
+  try {
+    sameOrigin = Boolean(origin && forwardedHost && new URL(origin).host === forwardedHost && new URL(origin).protocol === `${forwardedProto}:`);
+  } catch (_error) {
+    sameOrigin = false;
   }
-}));
+  cors({
+    origin(requestOrigin, callback) {
+      if (!requestOrigin || allowedOrigins.includes(requestOrigin) || sameOrigin) return callback(null, true);
+      return callback(new Error('Origin is not allowed by CORS'));
+    }
+  })(req, res, next);
+});
 app.use(express.json());
 app.use(requestLogger);
 
@@ -38,15 +47,13 @@ app.get('/', (_req, res) => {
   });
 });
 
-app.get('/api/health', (_req, res) => {
-  const mongoose = require('mongoose');
-  const databaseConnected = mongoose.connection.readyState === 1;
-  res.status(databaseConnected ? 200 : 503).json({
-    success: databaseConnected,
-    status: databaseConnected ? 'ok' : 'degraded',
-    database: databaseConnected ? 'connected' : 'disconnected',
-    ...(process.env.NODE_ENV === 'production' ? {} : { environment: process.env.NODE_ENV || 'development' })
-  });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await require('./config/db').getDB().get('SELECT 1');
+    res.status(200).json({ success: true, status: 'ok', database: 'connected' });
+  } catch (_error) {
+    res.status(503).json({ success: false, status: 'degraded', database: 'disconnected' });
+  }
 });
 
 // API routes
@@ -63,9 +70,6 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is required');
-  if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL) {
-    throw new Error('CLIENT_URL is required in production');
-  }
   await connectDB();
   app.listen(PORT, () => {
     console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);

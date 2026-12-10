@@ -1,18 +1,17 @@
 # Blood Bank Management System
 
-An existing React + Vite frontend and Express REST API for donor profiles, blood inventory, blood requests, and role-based authentication. The backend stores data in MongoDB through Mongoose.
+An existing React + Vite frontend and Express REST API for donor profiles, blood inventory, blood requests, and role-based authentication. The backend uses SQLite, bcryptjs, and JWT.
 
 ## Project structure
 
-- `frontend/` — React, Vite, React Router, Axios; Vercel root directory.
-- `backend/` — Express, Mongoose, bcryptjs, JWT; Render root directory.
-
-The previous backend stored records in the local `backend/bloodbank.sqlite` file. This MongoDB deployment does not automatically migrate those rows; the Atlas database starts empty until users register and inventory is entered (or existing data is migrated separately). The local SQLite file is left in place and ignored by Git.
+- `frontend/` — React, Vite, React Router, and Axios.
+- `backend/` — Express API and SQLite database adapters.
+- `vercel.json` — Vercel multi-service routing: `/api/*` goes to the backend and other paths go to the frontend.
 
 ## Run locally
 
-1. In `backend/`, copy `.env.example` to `.env` and set `MONGO_URI` to your MongoDB URI and `JWT_SECRET` to a long random value. Set `CLIENT_URL=http://localhost:5173`.
-2. Run `npm ci` and `npm start` from `backend/` (or `npm run dev`). The API listens on port 5000 by default.
+1. In `backend/`, copy `.env.example` to `.env`. Set a private `JWT_SECRET`; `DB_PATH=./bloodbank.sqlite` is the default.
+2. Run `npm ci` and `npm start` from `backend/`. The API listens on port 5000 by default.
 3. In `frontend/`, copy `.env.example` to `.env`, run `npm ci`, and run `npm run dev`. Vite proxies `/api` to the local backend.
 
 ## API routes
@@ -21,51 +20,37 @@ The previous backend stored records in the local `backend/bloodbank.sqlite` file
 - Donors: `POST /api/donors`, `GET /api/donors`, `GET|PUT /api/donors/me`, `GET|PUT|DELETE /api/donors/:id`
 - Inventory: `GET|POST /api/inventory`, `GET|PUT|DELETE /api/inventory/:id`
 - Blood requests: `GET|POST /api/requests`, `GET|PUT|DELETE /api/requests/:id`
-- Health: `GET /api/health` (reports HTTP 503 when MongoDB is disconnected)
+- Health: `GET /api/health`
 
 Private routes use `Authorization: Bearer <JWT>`. Inventory read is public; donor and inventory administration is restricted by role. Passwords are hashed with bcryptjs.
 
-## Deploy
+## Vercel deployment
 
-### MongoDB Atlas
+Set the Vercel project framework to **Services** and use the repository root, where `vercel.json` defines the backend and frontend services. The backend is public under `/api/*`; the frontend is public under other paths. Both use the same Vercel origin, so the frontend API base is `/api` and no service binding is needed.
 
-Create a cluster and a database user with read/write access to the application database. In Network Access, allow the Render service to connect. Render's outbound IPs can vary by plan; use the platform's supported static outbound IP option when available, or a broad allow-list only for a classroom demo. Copy the Atlas driver connection string and replace its username, password, and database name locally before saving it as `MONGO_URI` in Render. URL-encode reserved characters in the database password.
+Configure these environment variables in Vercel for Production (and Preview if needed):
 
-### Render backend
+- Backend: `JWT_SECRET` (private random value), `NODE_ENV=production`, `DB_PATH=/tmp/bloodbank.sqlite`.
+- Frontend: `VITE_API_URL=/api`.
+- Optional backend: `CLIENT_URL` if allowing a separate frontend origin; omit it for same-origin service routing.
 
-- Root directory: `backend`
-- Build command: `npm ci` (or `npm install`)
-- Start command: `npm start`
-- Health check path: `/api/health`
-- Environment: `MONGO_URI`, `JWT_SECRET`, `NODE_ENV=production`, and `CLIENT_URL=https://<your-vercel-domain>`; Render supplies `PORT` automatically. Optional `JWT_EXPIRES_IN` defaults to `7d`.
-- Set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` only if creating an admin with `npm run seed:admin` in the Render shell. The seed command must be run after deployment and only once per admin account.
+Vercel provides `PORT` for runtime functions where applicable. `backend/.env.example` is for local backend development. The ignored root `.env.vercel` file, when present, contains the values prepared for manual entry in Vercel; Vercel does not automatically import a repository `.env` file. Keep that file private.
 
-### Vercel frontend
+### SQLite storage limitation
 
-- Root directory: `frontend`
-- Framework preset: Vite
-- Build command: `npm run build`
-- Output directory: `dist`
-- Environment variable: `VITE_API_URL=https://<your-render-service>.onrender.com/api`
-- `frontend/vercel.json` rewrites client routes to `index.html`.
-
-Set Vercel's production domain as Render's `CLIENT_URL`, and set the Render API URL in Vercel before building. Redeploy the frontend after changing its environment variable.
+Vercel function filesystems are temporary and may be recreated between invocations. SQLite at `/tmp/bloodbank.sqlite` is suitable only for a short-lived demonstration: data may disappear and separate function instances may see different databases. It is not durable production storage. A persistent SQLite setup requires a persistent disk on a host such as Render; durable serverless storage requires a remote database service.
 
 ## Environment variables
 
-| Variable | Where | Value |
+| Variable | Service | Purpose |
 | --- | --- | --- |
-| `PORT` | Render backend | Provided automatically by Render; optional locally (`5000`) |
-| `MONGO_URI` | Render backend | MongoDB Atlas driver URI |
-| `JWT_SECRET` | Render backend | Private random secret; do not commit |
-| `NODE_ENV` | Render backend | `production` |
-| `CLIENT_URL` | Render backend | Exact deployed Vercel origin, no path |
-| `JWT_EXPIRES_IN` | Optional backend | Token lifetime, defaults to `7d` |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional backend seed | Admin account values, entered privately only if seeding |
-| `VITE_API_URL` | Vercel frontend | Render API URL ending in `/api` |
+| `PORT` | Backend | Runtime port; Vercel/Render may provide it automatically, local default is 5000 |
+| `DB_PATH` | Backend | SQLite file path; use `/tmp/bloodbank.sqlite` for a Vercel demo |
+| `JWT_SECRET` | Backend | Private signing key; never commit or expose it |
+| `NODE_ENV` | Backend | Set to `production` when deployed |
+| `CLIENT_URL` | Backend, optional | Allowed cross-origin frontend origin(s), comma-separated |
+| `JWT_EXPIRES_IN` | Backend, optional | Token lifetime, defaults to `7d` |
+| `VITE_API_URL` | Frontend | `/api` for same-origin Vercel routing |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Backend, optional | Private values for `npm run seed:admin` |
 
-Use `.env.example` as a key-only template. Never commit `.env` files or real credentials.
-
-## Build verification
-
-Run `npm ci && npm run build` from `frontend/` to verify the production bundle. Run `npm ci` from `backend/` to verify the locked backend dependencies.
+Never commit `.env` files or real credentials. `.env.example` files contain templates only.

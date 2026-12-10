@@ -25,7 +25,7 @@ const createDonor = async (req, res, next) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     const targetUserId = req.user.role === 'admin'
-      ? (user !== undefined ? user : null)
+      ? (user !== undefined ? Number(user) : null)
       : req.user.id;
 
     if (req.user.role === 'admin' && targetUserId) {
@@ -199,7 +199,7 @@ const updateDonorById = async (req, res, next) => {
       });
     }
 
-    const isOwner = donor.user && donor.user === req.user.id;
+    const isOwner = donor.user && Number(donor.user) === Number(req.user.id);
     if (req.user.role !== 'admin' && !isOwner) {
       return res.status(403).json({
         success: false,
